@@ -1,7 +1,9 @@
 
 "use client";
 
+import NotificationButton from "@/components/NotificationButton";
 import { useEffect, useState, FormEvent } from "react";
+
 import {
   CalendarDays,
   CheckCircle2,
@@ -565,13 +567,17 @@ useEffect(() => {
             </div>
           </div>
 
-          <button
-            onClick={logout}
-            className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
-          >
-            <LogOut size={17} />
-            Logout
-          </button>
+       <div className="flex flex-wrap items-center gap-3">
+  <NotificationButton />
+
+  <button
+    onClick={logout}
+    className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+  >
+    <LogOut size={17} />
+    Logout
+  </button>
+</div>
         </header>
 
         {/* Welcome */}
