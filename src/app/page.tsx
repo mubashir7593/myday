@@ -2,7 +2,7 @@
 "use client";
 
 import NotificationButton from "@/components/NotificationButton";
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent, ReactNode } from "react";
 
 import {
   CalendarDays,
@@ -19,6 +19,7 @@ import {
   Filter,
   ArrowUpDown,
 } from "lucide-react";
+
 import { supabase } from "@/lib/supabase";
 
 type Task = {
@@ -47,25 +48,31 @@ const categories = [
 export default function Home() {
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
+
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("23:59");
+
   const [priority, setPriority] =
     useState<"low" | "medium" | "high">("medium");
+
   const [category, setCategory] =
     useState<Task["category"]>("Personal");
 
   const [editingTaskId, setEditingTaskId] =
     useState<string | null>(null);
+
   const [savingTask, setSavingTask] = useState(false);
 
   // Search, Filter and Sorting
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
+
   const [selectedStatus, setSelectedStatus] =
     useState<StatusOption>("All");
 
@@ -73,11 +80,12 @@ export default function Home() {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   const [formLoading, setFormLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Get current session
+  // Authentication session
   useEffect(() => {
     let mounted = true;
 
@@ -176,6 +184,7 @@ export default function Home() {
     setTitle("");
     setDescription("");
     setDueDate("");
+    setDueTime("23:59");
     setPriority("medium");
     setCategory("Personal");
     setEditingTaskId(null);
@@ -194,9 +203,13 @@ export default function Home() {
       const taskData = {
         title: title.trim(),
         description: description.trim() || null,
+
         due_date: dueDate
-          ? new Date(`${dueDate}T23:59:59`).toISOString()
+          ? new Date(
+              `${dueDate}T${dueTime || "23:59"}:00`
+            ).toISOString()
           : null,
+
         priority,
         category,
       };
@@ -249,14 +262,37 @@ export default function Home() {
     setEditingTaskId(task.id);
     setTitle(task.title);
     setDescription(task.description ?? "");
-    setDueDate(
-      task.due_date ? task.due_date.slice(0, 10) : ""
-    );
+
+    if (task.due_date) {
+      const taskDate = new Date(task.due_date);
+
+      setDueDate(
+        `${taskDate.getFullYear()}-${String(
+          taskDate.getMonth() + 1
+        ).padStart(2, "0")}-${String(
+          taskDate.getDate()
+        ).padStart(2, "0")}`
+      );
+
+      setDueTime(
+        `${String(taskDate.getHours()).padStart(
+          2,
+          "0"
+        )}:${String(taskDate.getMinutes()).padStart(2, "0")}`
+      );
+    } else {
+      setDueDate("");
+      setDueTime("23:59");
+    }
+
     setPriority(task.priority);
     setCategory(task.category);
     setError("");
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   }
 
   // Complete or Pending
@@ -332,29 +368,14 @@ export default function Home() {
     ? Math.round((completedTasks / tasks.length) * 100)
     : 0;
 
-  // Local date helper
-  function getLocalDateString(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+  // Check overdue task using exact date and time
+  function isOverdue(task: Task) {
+    if (!task.due_date || task.completed) {
+      return false;
+    }
 
-    return `${year}-${month}-${day}`;
+    return new Date(task.due_date).getTime() < Date.now();
   }
-
-  const [todayString, setTodayString] = useState("");
-
-useEffect(() => {
-  setTodayString(getLocalDateString(new Date()));
-}, []);
-
-  // Check overdue task
- function isOverdue(task: Task) {
-  if (!todayString || !task.due_date || task.completed) {
-    return false;
-  }
-
-  return task.due_date.slice(0, 10) < todayString;
-}
 
   // Search, Category and Status Filter
   const filteredTasks = tasks.filter((task) => {
@@ -434,7 +455,7 @@ useEffect(() => {
   // Loading Screen
   if (authLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
         Loading MyDay...
       </main>
     );
@@ -443,16 +464,18 @@ useEffect(() => {
   // Login / Signup Screen
   if (!session) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 p-5">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8">
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8">
           <div className="mb-8 text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-2xl font-bold text-white">
               M
             </div>
 
-            <h1 className="text-3xl font-bold text-white">MyDay</h1>
+            <h1 className="text-3xl font-bold text-white">
+              MyDay
+            </h1>
 
-            <p className="mt-2 text-slate-400">
+            <p className="mt-2 text-sm text-slate-400">
               Plan your day. Stay focused. Get things done.
             </p>
           </div>
@@ -503,7 +526,7 @@ useEffect(() => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
+                className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -519,16 +542,20 @@ useEffect(() => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
+                className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
               />
             </div>
 
             {error && (
-              <p className="text-sm text-red-400">{error}</p>
+              <p className="break-words text-sm text-red-400">
+                {error}
+              </p>
             )}
 
             {message && (
-              <p className="text-sm text-green-400">{message}</p>
+              <p className="break-words text-sm text-green-400">
+                {message}
+              </p>
             )}
 
             <button
@@ -549,40 +576,44 @@ useEffect(() => {
 
   // Main Dashboard
   return (
-    <main className="min-h-screen bg-slate-950 p-4 text-white sm:p-8">
-      <div className="mx-auto max-w-5xl">
+    <main className="min-h-screen overflow-x-hidden bg-slate-950 p-3 text-white sm:p-6 lg:p-8">
+      <div className="mx-auto w-full max-w-5xl">
 
         {/* Header */}
-        <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4 sm:mb-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold sm:h-12 sm:w-12">
               M
             </div>
 
-            <div>
-              <h1 className="text-2xl font-bold">MyDay</h1>
-              <p className="text-sm text-slate-400">
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold sm:text-2xl">
+                MyDay
+              </h1>
+
+              <p className="text-xs text-slate-400 sm:text-sm">
                 Your personal workspace
               </p>
             </div>
           </div>
 
-       <div className="flex flex-wrap items-center gap-3">
-  <NotificationButton />
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <NotificationButton />
 
-  <button
-    onClick={logout}
-    className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
-  >
-    <LogOut size={17} />
-    Logout
-  </button>
-</div>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 sm:px-4"
+            >
+              <LogOut size={17} />
+              Logout
+            </button>
+          </div>
         </header>
 
         {/* Welcome */}
-        <section className="mb-8">
-          <p className="text-indigo-400">
+        <section className="mb-7 sm:mb-8">
+          <p className="text-sm text-indigo-400">
             YOUR PRODUCTIVITY SPACE
           </p>
 
@@ -590,20 +621,20 @@ useEffect(() => {
             Welcome back!
           </h2>
 
-          <p className="mt-2 break-all text-slate-400">
+          <p className="mt-2 break-all text-sm text-slate-400">
             {session.user.email}
           </p>
         </section>
 
         {/* Error */}
         {error && (
-          <p className="mb-5 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+          <p className="mb-5 break-words rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
             {error}
           </p>
         )}
 
         {/* Statistics */}
-        <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <section className="mb-7 grid grid-cols-1 gap-3 sm:mb-8 sm:grid-cols-3 sm:gap-4">
           <StatCard
             label="Total Tasks"
             value={tasks.length}
@@ -624,13 +655,15 @@ useEffect(() => {
         </section>
 
         {/* Daily Progress */}
-        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold">
+        <section className="mb-7 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:mb-8 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="text-base font-semibold sm:text-lg">
               Daily Progress
             </h3>
 
-            <span className="text-indigo-400">{progress}%</span>
+            <span className="text-sm text-indigo-400">
+              {progress}%
+            </span>
           </div>
 
           <div className="h-3 overflow-hidden rounded-full bg-slate-800">
@@ -640,19 +673,19 @@ useEffect(() => {
             />
           </div>
 
-          <p className="mt-3 text-sm text-slate-400">
+          <p className="mt-3 text-xs text-slate-400 sm:text-sm">
             {completedTasks} of {tasks.length} tasks completed
           </p>
         </section>
 
         {/* Add / Edit Task */}
-        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-lg font-semibold">
+        <section className="mb-7 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:mb-8 sm:p-6">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h3 className="flex items-center gap-2 text-base font-semibold sm:text-lg">
               {editingTaskId ? (
-                <Pencil size={20} className="text-indigo-400" />
+                <Pencil size={20} className="shrink-0 text-indigo-400" />
               ) : (
-                <Plus size={20} className="text-indigo-400" />
+                <Plus size={20} className="shrink-0 text-indigo-400" />
               )}
 
               {editingTaskId ? "Edit Task" : "Add New Task"}
@@ -662,7 +695,7 @@ useEffect(() => {
               <button
                 type="button"
                 onClick={resetTaskForm}
-                className="flex items-center gap-1 text-sm text-slate-400 hover:text-white"
+                className="flex shrink-0 items-center gap-1 text-sm text-slate-400 hover:text-white"
               >
                 <X size={16} />
                 Cancel
@@ -671,37 +704,58 @@ useEffect(() => {
           </div>
 
           <form onSubmit={addTask} className="space-y-4">
+            {/* Task Title */}
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What do you need to do?"
               required
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
+              className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none placeholder:text-slate-500 focus:border-indigo-500"
             />
 
+            {/* Description */}
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Add a description (optional)"
-              rows={2}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
+              rows={3}
+              className="w-full min-w-0 resize-y rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none placeholder:text-slate-500 focus:border-indigo-500"
             />
 
+            {/* Responsive Form Grid */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
+
+              {/* Due Date */}
+              <div className="min-w-0">
                 <label className="mb-2 block text-sm text-slate-400">
-                  Due date
+                  Due Date
+                </label>
+                
+
+              <input
+  type="date"
+  value={dueDate}
+  onChange={(e) => setDueDate(e.target.value)}
+  className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white"
+/>
+              </div>
+
+              {/* Due Time */}
+              <div className="min-w-0">
+                <label className="mb-2 block text-sm text-slate-400">
+                  Due Time
                 </label>
 
                 <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white"
+                  type="time"
+                  value={dueTime}
+                  onChange={(e) => setDueTime(e.target.value)}
+                  className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500"
                 />
               </div>
 
-              <div>
+              {/* Priority */}
+              <div className="min-w-0">
                 <label className="mb-2 block text-sm text-slate-400">
                   Priority
                 </label>
@@ -711,7 +765,7 @@ useEffect(() => {
                   onChange={(e) =>
                     setPriority(e.target.value as Task["priority"])
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white"
+                  className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
                 >
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
@@ -719,7 +773,8 @@ useEffect(() => {
                 </select>
               </div>
 
-              <div>
+              {/* Category */}
+              <div className="min-w-0">
                 <label className="mb-2 block text-sm text-slate-400">
                   Category
                 </label>
@@ -729,7 +784,7 @@ useEffect(() => {
                   onChange={(e) =>
                     setCategory(e.target.value as Task["category"])
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white"
+                  className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-indigo-500"
                 >
                   {categories.map((item) => (
                     <option key={item} value={item}>
@@ -740,9 +795,10 @@ useEffect(() => {
               </div>
             </div>
 
+            {/* Submit Button */}
             <button
               disabled={savingTask}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 font-semibold hover:bg-indigo-500 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {editingTaskId ? (
                 <Pencil size={18} />
@@ -770,11 +826,13 @@ useEffect(() => {
         </section>
 
         {/* My Tasks */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold">My Tasks</h3>
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-semibold">
+              My Tasks
+            </h3>
 
-            <span className="text-sm text-slate-400">
+            <span className="text-xs text-slate-400 sm:text-sm">
               Showing {sortedTasks.length} of {tasks.length} tasks
             </span>
           </div>
@@ -783,7 +841,7 @@ useEffect(() => {
           <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 
             {/* Search */}
-            <div className="relative">
+            <div className="relative min-w-0">
               <Search
                 size={18}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
@@ -794,12 +852,12 @@ useEffect(() => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tasks..."
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-white outline-none focus:border-indigo-500"
+                className="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-indigo-500"
               />
             </div>
 
             {/* Category Filter */}
-            <div className="relative">
+            <div className="relative min-w-0">
               <Filter
                 size={18}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
@@ -808,7 +866,7 @@ useEffect(() => {
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-white outline-none focus:border-indigo-500"
+                className="w-full min-w-0 appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-indigo-500"
               >
                 <option value="All">All Categories</option>
 
@@ -821,7 +879,7 @@ useEffect(() => {
             </div>
 
             {/* Sorting */}
-            <div className="relative">
+            <div className="relative min-w-0">
               <ArrowUpDown
                 size={18}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
@@ -829,8 +887,10 @@ useEffect(() => {
 
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="w-full appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-white outline-none focus:border-indigo-500"
+                onChange={(e) =>
+                  setSortBy(e.target.value as SortOption)
+                }
+                className="w-full min-w-0 appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-indigo-500"
               >
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
@@ -840,7 +900,7 @@ useEffect(() => {
             </div>
 
             {/* Status Filter */}
-            <div className="relative">
+            <div className="relative min-w-0">
               <CheckCircle2
                 size={18}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
@@ -851,7 +911,7 @@ useEffect(() => {
                 onChange={(e) =>
                   setSelectedStatus(e.target.value as StatusOption)
                 }
-                className="w-full appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-white outline-none focus:border-indigo-500"
+                className="w-full min-w-0 appearance-none rounded-xl border border-slate-700 bg-slate-800 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-indigo-500"
               >
                 <option value="All">All Tasks</option>
                 <option value="Pending">Pending</option>
@@ -912,7 +972,7 @@ useEffect(() => {
               {sortedTasks.map((task) => (
                 <div
                   key={task.id}
-                  className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950 p-4"
+                  className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3 sm:flex-row sm:items-start sm:p-4"
                 >
                   {/* Complete Button */}
                   <button
@@ -921,7 +981,7 @@ useEffect(() => {
                     aria-label={
                       task.completed ? "Mark as pending" : "Complete task"
                     }
-                    className="mt-1 text-indigo-400"
+                    className="mt-1 self-start text-indigo-400"
                   >
                     {task.completed ? (
                       <CheckCircle2 size={22} />
@@ -949,6 +1009,7 @@ useEffect(() => {
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+
                       {/* Due Date */}
                       <span className="flex items-center gap-1">
                         <CalendarDays size={14} />
@@ -957,6 +1018,21 @@ useEffect(() => {
                           ? new Date(task.due_date).toLocaleDateString()
                           : "No due date"}
                       </span>
+
+                      {/* Due Time */}
+                      {task.due_date && (
+                        <span className="flex items-center gap-1">
+                          <Clock3 size={14} />
+
+                          {new Date(task.due_date).toLocaleTimeString(
+                            [],
+                            {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            }
+                          )}
+                        </span>
+                      )}
 
                       {/* Priority */}
                       <span
@@ -997,7 +1073,7 @@ useEffect(() => {
                   </div>
 
                   {/* Edit and Delete */}
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center justify-end gap-1 sm:justify-start">
                     <button
                       type="button"
                       onClick={() => startEditing(task)}
@@ -1023,7 +1099,7 @@ useEffect(() => {
         </section>
 
         {/* Footer */}
-        <footer className="py-8 text-center text-sm text-slate-600">
+        <footer className="py-8 text-center text-xs text-slate-600 sm:text-sm">
           MyDay · Make every day count.
         </footer>
       </div>
@@ -1039,11 +1115,11 @@ function StatCard({
 }: {
   label: string;
   value: number;
-  icon: React.ReactNode;
+  icon: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <div className="mb-3 flex items-center justify-between text-slate-400">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+      <div className="mb-3 flex items-center justify-between text-sm text-slate-400">
         <span>{label}</span>
         {icon}
       </div>
